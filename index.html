@@ -1,0 +1,1953 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>2027 梦幻冬夜 · 手势霓虹烟花</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎆</text></svg>" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #030612;
+      color: #f4f8ff;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+      user-select: none;
+    }
+
+    #stage-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* Sky-Floating 4-Character Idioms */
+    #sky-idioms-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 1.1s ease;
+    }
+
+    #sky-idioms-layer.visible {
+      opacity: 1;
+    }
+
+    .sky-idiom {
+      position: absolute;
+      left: 0;
+      top: 0;
+      white-space: nowrap;
+      font-weight: 600;
+      letter-spacing: 0.26em;
+      padding: 5px 14px 5px 18px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(16, 22, 52, 0.34), rgba(255, 214, 10, 0.08));
+      border: 1px solid rgba(255, 232, 160, 0.22);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      color: rgba(255, 246, 214, 0.94);
+      text-shadow: 0 0 12px rgba(255, 214, 10, 0.55), 0 0 24px rgba(0, 245, 255, 0.22);
+      will-change: transform, opacity;
+    }
+
+    .sky-idiom.cyan-tint {
+      border-color: rgba(0, 245, 255, 0.26);
+      color: rgba(226, 252, 255, 0.94);
+      text-shadow: 0 0 12px rgba(0, 245, 255, 0.58), 0 0 24px rgba(180, 76, 255, 0.25);
+    }
+
+    .sky-idiom.pink-tint {
+      border-color: rgba(255, 110, 180, 0.26);
+      color: rgba(255, 234, 246, 0.94);
+      text-shadow: 0 0 12px rgba(255, 66, 155, 0.58), 0 0 24px rgba(255, 214, 10, 0.22);
+    }
+
+    /* Intro Overlay */
+    .intro-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 32px 20px 34px;
+      transition: opacity 0.75s ease, transform 0.75s ease;
+    }
+
+    .intro-overlay.hidden {
+      opacity: 0;
+      transform: scale(1.03);
+      pointer-events: none;
+    }
+
+    .intro-header {
+      text-align: center;
+    }
+
+    .intro-eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      letter-spacing: 0.22em;
+      color: #ffe89e;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: rgba(255, 214, 10, 0.14);
+      border: 1px solid rgba(255, 214, 10, 0.36);
+      margin-bottom: 10px;
+    }
+
+    .intro-title {
+      font-size: clamp(22px, 4vw, 36px);
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      background: linear-gradient(90deg, #fff5c0, #ffd60a, #00f5ff, #ff77c8);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .intro-footer {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .intro-hint {
+      background: rgba(10, 14, 34, 0.65);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 214, 10, 0.42);
+      border-radius: 999px;
+      padding: 10px 22px;
+      font-size: 14px;
+      color: #fff6d6;
+      letter-spacing: 0.04em;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42), 0 0 22px rgba(255, 214, 10, 0.15);
+      animation: pulse-hint 2.2s ease-in-out infinite;
+    }
+
+    @keyframes pulse-hint {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-3px); }
+    }
+
+    .intro-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    /* Fuse Target Callout (Centered by default, live-synced to fuse tip) */
+    .fuse-callout {
+      position: fixed;
+      left: 50%;
+      top: 38%;
+      z-index: 16;
+      pointer-events: auto;
+      cursor: pointer;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 12px;
+      transition: opacity 0.35s ease;
+    }
+
+    .fuse-callout.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .fuse-ring {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 2px dashed rgba(255, 214, 10, 0.9);
+      box-shadow: 0 0 18px rgba(255, 214, 10, 0.55), inset 0 0 12px rgba(255, 130, 40, 0.38);
+      animation: spin-ring 6s linear infinite;
+    }
+
+    @keyframes spin-ring {
+      0% { transform: rotate(0deg) scale(0.94); }
+      50% { transform: rotate(180deg) scale(1.08); }
+      100% { transform: rotate(360deg) scale(0.94); }
+    }
+
+    .fuse-tag {
+      font-size: 12px;
+      font-weight: 600;
+      color: #fff3b0;
+      background: rgba(16, 12, 28, 0.78);
+      border: 1px solid rgba(255, 214, 10, 0.48);
+      border-radius: 999px;
+      padding: 3px 11px;
+      white-space: nowrap;
+      text-shadow: 0 0 8px rgba(255, 214, 10, 0.65);
+    }
+
+    /* Main Stage HUD */
+    .hud-top {
+      position: fixed;
+      top: 16px;
+      left: 18px;
+      right: 18px;
+      z-index: 12;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-12px);
+      transition: opacity 0.75s ease, transform 0.75s ease;
+    }
+
+    .hud-top.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .brand-badge {
+      pointer-events: auto;
+      background: rgba(10, 14, 34, 0.62);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(160, 210, 255, 0.22);
+      border-radius: 16px;
+      padding: 10px 16px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      background: linear-gradient(90deg, #fff5c0, #00f5ff, #ff66d9);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: rgba(218, 232, 255, 0.75);
+      margin-top: 3px;
+    }
+
+    .toolbar {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(160, 210, 255, 0.25);
+      background: rgba(10, 14, 34, 0.65);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: #f4f8ff;
+      padding: 9px 15px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      border-color: rgba(0, 245, 255, 0.6);
+      background: rgba(20, 28, 60, 0.78);
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, rgba(0, 245, 255, 0.24), rgba(255, 42, 133, 0.24));
+      border-color: rgba(0, 245, 255, 0.55);
+    }
+
+    .btn-primary.active {
+      background: linear-gradient(135deg, rgba(0, 245, 255, 0.36), rgba(57, 255, 20, 0.28));
+      border-color: rgba(57, 255, 20, 0.72);
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, rgba(255, 214, 10, 0.26), rgba(255, 94, 58, 0.26));
+      border-color: rgba(255, 214, 10, 0.55);
+    }
+
+    .gesture-guide {
+      position: fixed;
+      left: 18px;
+      bottom: 20px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.75s ease, transform 0.75s ease;
+    }
+
+    .gesture-guide.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .guide-pill {
+      background: rgba(8, 12, 28, 0.54);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(160, 210, 255, 0.16);
+      border-radius: 10px;
+      padding: 6px 11px;
+      font-size: 12px;
+      color: rgba(218, 232, 255, 0.78);
+      width: fit-content;
+    }
+
+    .guide-pill strong {
+      color: #fff;
+    }
+
+    /* Camera Preview PiP */
+    .camera-pip {
+      position: fixed;
+      right: 18px;
+      bottom: 20px;
+      width: 220px;
+      z-index: 16;
+      background: rgba(8, 12, 28, 0.76);
+      border: 1px solid rgba(0, 245, 255, 0.38);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+      display: none;
+      flex-direction: column;
+    }
+
+    .camera-pip.visible {
+      display: flex;
+    }
+
+    .camera-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #050816;
+    }
+
+    #webcam-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      opacity: 0.78;
+    }
+
+    #hand-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .camera-footer {
+      padding: 6px 10px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: rgba(218, 232, 255, 0.75);
+    }
+
+    .gesture-status-tag {
+      color: #00f5ff;
+      font-weight: 600;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 30;
+      background: rgba(12, 18, 42, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(0, 245, 255, 0.45);
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-size: 13px;
+      color: #fff;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(3, 6, 18, 0.72);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: min(94vw, 450px);
+      background: rgba(12, 17, 38, 0.94);
+      border: 1px solid rgba(160, 210, 255, 0.28);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .close-btn {
+      background: transparent;
+      border: none;
+      color: rgba(218, 232, 255, 0.75);
+      font-size: 22px;
+      cursor: pointer;
+    }
+
+    .field-group {
+      margin-bottom: 14px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 12px;
+      color: rgba(218, 232, 255, 0.75);
+      margin-bottom: 6px;
+    }
+
+    .field-input, .field-textarea {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(160, 210, 255, 0.25);
+      border-radius: 12px;
+      padding: 10px 12px;
+      color: #fff;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .field-textarea {
+      min-height: 90px;
+      resize: vertical;
+      line-height: 1.6;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    @media (max-width: 680px) {
+      .hud-top { flex-direction: column; align-items: stretch; }
+      .toolbar { justify-content: flex-start; }
+      .gesture-guide { display: none; }
+      .btn { padding: 7px 11px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage-canvas"></canvas>
+
+  <!-- Sky-Floating 4-Character Idioms -->
+  <div id="sky-idioms-layer" aria-label="空中轮动新年四字成语"></div>
+
+  <!-- Intro Ignition Overlay -->
+  <div class="intro-overlay" id="intro-overlay">
+    <div class="intro-header">
+      <div class="intro-eyebrow">2027 · 岁启新章</div>
+      <h1 class="intro-title">点燃新年第一束烟花</h1>
+    </div>
+
+    <div class="intro-footer">
+      <div class="intro-hint" id="intro-hint">🔥 划过或点击正中引线，点燃 2027 新年礼花筒</div>
+      <div class="intro-actions">
+        <button class="btn btn-gold" id="btn-intro-ignite">🔥 立刻点燃引线</button>
+        <button class="btn btn-primary" id="btn-intro-camera">📷 开启手势点燃</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fuse Tip Interactive Callout -->
+  <div class="fuse-callout" id="fuse-callout">
+    <div class="fuse-ring"></div>
+    <div class="fuse-tag">✨ 点此或划过点燃引线</div>
+  </div>
+
+  <!-- Main Stage HUD -->
+  <header class="hud-top" id="hud-top">
+    <div class="brand-badge">
+      <div class="brand-title">✨ 2027 梦幻冬夜 · 手势霓虹烟花</div>
+      <div class="brand-sub" id="mode-subtitle">点击或滑动夜空绽放烟花 · 长按蓄力大礼花</div>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn btn-primary" id="btn-camera">📷 开启手势识别</button>
+      <button class="btn btn-gold" id="btn-finale">🎆 2027 齐放彩蛋</button>
+      <button class="btn" id="btn-blessing">✍️ 自定义成语</button>
+      <button class="btn" id="btn-sound">🔊 音效: 开</button>
+    </div>
+  </header>
+
+  <aside class="gesture-guide" id="gesture-guide">
+    <div class="guide-pill">☝️ <strong>食指划动</strong>：仙女棒流光 + 指哪炸哪</div>
+    <div class="guide-pill">🤏 <strong>捏合松开</strong>：蓄力发射特大号礼花</div>
+    <div class="guide-pill">🖐️ <strong>张开五指</strong>：触发 2027 新年连环齐放</div>
+    <div class="guide-pill">🖱️ <strong>鼠标 / 触屏</strong>：点击放烟花 · 长按蓄力</div>
+  </aside>
+
+  <div class="camera-pip" id="camera-pip">
+    <div class="camera-stage">
+      <video id="webcam-video" autoplay playsinline muted></video>
+      <canvas id="hand-overlay"></canvas>
+    </div>
+    <div class="camera-footer">
+      <span>MediaPipe Hands</span>
+      <span class="gesture-status-tag" id="gesture-status">等待手势...</span>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- Custom Idioms & Text Modal -->
+  <div class="modal-backdrop" id="blessing-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">✍️ 自定义空中四字成语与彩蛋文字</div>
+        <button class="close-btn" id="btn-close-modal" aria-label="关闭">&times;</button>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="input-firework-text">烟花粒子文字彩蛋（建议 2~6 字，例如：2027、新年快乐）</label>
+        <input class="field-input" id="input-firework-text" type="text" maxlength="10" placeholder="2027" />
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="input-blessings">空中轮动四字成语（每行一个，或用空格/逗号分隔）</label>
+        <textarea class="field-textarea" id="input-blessings" placeholder="万事胜意&#10;岁岁平安&#10;星河长明"></textarea>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn" id="btn-copy-link">🔗 复制分享链接</button>
+        <button class="btn btn-gold" id="btn-test-text">✨ 立刻绽放文字</button>
+        <button class="btn btn-primary" id="btn-save-blessing">保存生效</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // =========================================================================
+      // 1. Canvas Setup & App Phase
+      // =========================================================================
+      const canvas = document.getElementById("stage-canvas");
+      const ctx = canvas.getContext("2d");
+
+      let W = window.innerWidth;
+      let H = window.innerHeight;
+      let DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+      function resize() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(W * DPR);
+        canvas.height = Math.floor(H * DPR);
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      }
+      resize();
+      window.addEventListener("resize", () => {
+        resize();
+        rebuildSkyIdioms();
+      });
+
+      // Phases: "intro" -> "igniting" -> "main"
+      let appPhase = "intro";
+
+      // =========================================================================
+      // 2. Sky-Floating 4-Character New Year Idioms (空中轮动四字成语)
+      // =========================================================================
+      const DEFAULT_IDIOMS = [
+        "万事胜意", "岁岁平安", "星河长明", "顺遂无虞",
+        "福暖四季", "喜乐安宁", "瑞雪丰年", "前程似锦",
+        "心想事成", "吉星高照", "年年有余", "长乐未央"
+      ];
+
+      const urlParams = new URLSearchParams(window.location.search);
+      let customFireworkText = urlParams.get("text") || "2027";
+      let idiomsList = (() => {
+        const msgParam = urlParams.get("msg");
+        if (msgParam) {
+          const parsed = msgParam.split(/[|,\s]+/).map(s => s.trim()).filter(Boolean);
+          if (parsed.length > 0) return parsed;
+        }
+        return [...DEFAULT_IDIOMS];
+      })();
+
+      const skyIdiomsLayer = document.getElementById("sky-idioms-layer");
+      const TINT_CLASSES = ["", "cyan-tint", "pink-tint"];
+      const LANES = [0.15, 0.26, 0.38, 0.52, 0.65, 0.77];
+      let floatingIdioms = [];
+
+      function rebuildSkyIdioms() {
+        skyIdiomsLayer.innerHTML = "";
+        floatingIdioms = [];
+        const count = Math.min(8, Math.max(6, idiomsList.length));
+        for (let i = 0; i < count; i++) {
+          const el = document.createElement("div");
+          el.className = "sky-idiom " + TINT_CLASSES[i % TINT_CLASSES.length];
+          el.textContent = idiomsList[i % idiomsList.length];
+          el.style.fontSize = (15 + (i % 3) * 3) + "px";
+          skyIdiomsLayer.appendChild(el);
+
+          floatingIdioms.push({
+            el,
+            textIdx: i,
+            x: (i / count) * (W + 300) - 140,
+            baseY: LANES[i % LANES.length] * H,
+            speed: 26 + (i % 4) * 11 + Math.random() * 8,
+            phase: Math.random() * Math.PI * 2,
+            amp: 8 + Math.random() * 12
+          });
+        }
+      }
+      rebuildSkyIdioms();
+
+      function updateSkyIdioms(dt, elapsed) {
+        if (appPhase !== "main") return;
+        for (let i = 0; i < floatingIdioms.length; i++) {
+          const item = floatingIdioms[i];
+          item.x -= item.speed * dt;
+          const ew = item.el.offsetWidth || 130;
+          if (item.x < -ew - 40) {
+            item.x = W + 40 + Math.random() * 100;
+            item.textIdx = (item.textIdx + floatingIdioms.length) % idiomsList.length;
+            item.el.textContent = idiomsList[item.textIdx];
+            item.baseY = LANES[Math.floor(Math.random() * LANES.length)] * H;
+          }
+          const y = item.baseY + Math.sin(elapsed * 0.8 + item.phase) * item.amp;
+          const edgeFade = Math.min(1, Math.max(0, (item.x + ew) / 130), Math.max(0, (W - item.x) / 130));
+          const breathe = 0.72 + 0.24 * Math.sin(elapsed * 1.1 + item.phase);
+          item.el.style.opacity = (edgeFade * breathe).toFixed(3);
+          item.el.style.transform = `translate3d(${item.x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+        }
+      }
+
+      // Toast
+      const toastEl = document.getElementById("toast");
+      let toastTimer = null;
+      function showToast(msg, duration = 2600) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), duration);
+      }
+
+      // =========================================================================
+      // 3. Web Audio Procedural Sound Engine
+      // =========================================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.enabled = true;
+          this.noiseBuffer = null;
+        }
+        ensureContext() {
+          if (!this.enabled) return null;
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            this.ctx = new AC();
+            const len = this.ctx.sampleRate * 1.8;
+            this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+            const d = this.noiseBuffer.getChannelData(0);
+            for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+          }
+          if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+          return this.ctx;
+        }
+        playFuseSizzle(dur = 1.1) {
+          const c = this.ensureContext();
+          if (!c || !this.noiseBuffer) return;
+          const now = c.currentTime;
+          const src = c.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          const bp = c.createBiquadFilter();
+          bp.type = "bandpass";
+          bp.frequency.setValueAtTime(3400, now);
+          bp.frequency.linearRampToValueAtTime(5200, now + dur);
+          bp.Q.value = 1.8;
+          const g = c.createGain();
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(0.11, now + 0.08);
+          g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+          src.connect(bp).connect(g).connect(c.destination);
+          src.start(now);
+          src.stop(now + dur + 0.04);
+        }
+        playLaunch() {
+          const c = this.ensureContext();
+          if (!c || !this.noiseBuffer) return;
+          const now = c.currentTime;
+          const src = c.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          const f = c.createBiquadFilter();
+          f.type = "bandpass";
+          f.frequency.setValueAtTime(550, now);
+          f.frequency.exponentialRampToValueAtTime(2400, now + 0.32);
+          f.Q.value = 3.0;
+          const g = c.createGain();
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(0.075, now + 0.05);
+          g.gain.exponentialRampToValueAtTime(0.0008, now + 0.35);
+          src.connect(f).connect(g).connect(c.destination);
+          src.start(now);
+          src.stop(now + 0.38);
+        }
+        playBurst(scale = 1.0, crackle = false) {
+          const c = this.ensureContext();
+          if (!c || !this.noiseBuffer) return;
+          const now = c.currentTime;
+          const osc = c.createOscillator();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(115 + Math.random() * 35, now);
+          osc.frequency.exponentialRampToValueAtTime(28, now + 0.32 * Math.min(scale, 1.5));
+          const og = c.createGain();
+          og.gain.setValueAtTime(Math.min(0.24, 0.15 * scale), now);
+          og.gain.exponentialRampToValueAtTime(0.0008, now + 0.36 * Math.min(scale, 1.5));
+          osc.connect(og).connect(c.destination);
+          osc.start(now);
+          osc.stop(now + 0.4 * Math.min(scale, 1.5));
+
+          const n = c.createBufferSource();
+          n.buffer = this.noiseBuffer;
+          const lp = c.createBiquadFilter();
+          lp.type = "lowpass";
+          lp.frequency.setValueAtTime(1900, now);
+          lp.frequency.exponentialRampToValueAtTime(260, now + 0.52);
+          const ng = c.createGain();
+          ng.gain.setValueAtTime(Math.min(0.22, 0.13 * scale), now);
+          ng.gain.exponentialRampToValueAtTime(0.0008, now + 0.55);
+          n.connect(lp).connect(ng).connect(c.destination);
+          n.start(now);
+          n.stop(now + 0.58);
+
+          if (crackle || scale > 1.15) {
+            const pops = 4 + Math.floor(Math.random() * 5);
+            for (let i = 0; i < pops; i++) {
+              const d = 0.12 + Math.random() * 0.42;
+              const ps = c.createBufferSource();
+              ps.buffer = this.noiseBuffer;
+              const hp = c.createBiquadFilter();
+              hp.type = "highpass";
+              hp.frequency.value = 2600 + Math.random() * 2000;
+              const pg = c.createGain();
+              pg.gain.setValueAtTime(0.04, now + d);
+              pg.gain.exponentialRampToValueAtTime(0.0005, now + d + 0.045);
+              ps.connect(hp).connect(pg).connect(c.destination);
+              ps.start(now + d);
+              ps.stop(now + d + 0.05);
+            }
+          }
+        }
+      }
+      const sound = new SoundEngine();
+
+      // =========================================================================
+      // 4. Clean Deep Velvet Starry Night (No Snow)
+      // =========================================================================
+      const stars = Array.from({ length: 140 }, () => ({
+        x: Math.random(),
+        y: Math.random() * 0.85,
+        r: 0.45 + Math.random() * 1.05,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.8 + Math.random() * 1.8,
+        hue: [210, 45, 195, 275][Math.floor(Math.random() * 4)]
+      }));
+
+      let skyFlash = { x: 0.5, y: 0.4, r: 0, g: 245, b: 255, intensity: 0 };
+      let camTrauma = 0;
+
+      // =========================================================================
+      // 5. Centered 3D-Shaded New Year Firework Tube & Fuse Geometry
+      // =========================================================================
+      const introOverlay = document.getElementById("intro-overlay");
+      const fuseCallout = document.getElementById("fuse-callout");
+      const hudTop = document.getElementById("hud-top");
+      const gestureGuide = document.getElementById("gesture-guide");
+
+      let fuseBurnProgress = 0;
+      let launchTransition = 0;
+      let hasLaunchedMainRocket = false;
+
+      // Returns exact screen coordinates of tube & centered S-curve fuse
+      function getTubeGeometry(elapsed) {
+        const cx = W * 0.5;
+        const scale = Math.min(1.0, Math.min(W, H) / 680);
+        const tubeW = 104 * scale;
+        const tubeH = 196 * scale;
+        const hoverY = appPhase === "intro" ? Math.sin(elapsed * 2.0) * 6 : 0;
+        const recoilY = appPhase === "igniting" && hasLaunchedMainRocket
+          ? launchTransition * launchTransition * H * 0.72
+          : 0;
+        const shakeX = (appPhase === "igniting" && fuseBurnProgress > 0.65 && !hasLaunchedMainRocket)
+          ? (Math.random() - 0.5) * 6
+          : 0;
+
+        const baseCenterY = H * 0.58 + hoverY + recoilY;
+        const topY = baseCenterY - tubeH * 0.5;
+        const botY = baseCenterY + tubeH * 0.5;
+        const fuseH = 96 * scale;
+
+        // Centered S-curve fuse: t=0 at mouth center, t=1 dead-center at top!
+        const p0 = { x: cx + shakeX, y: topY + 2 };
+        const p1 = { x: cx + shakeX - 18 * scale, y: topY - fuseH * 0.34 };
+        const p2 = { x: cx + shakeX + 18 * scale, y: topY - fuseH * 0.68 };
+        const p3 = { x: cx + shakeX, y: topY - fuseH };
+
+        return { cx: cx + shakeX, baseCenterY, topY, botY, tubeW, tubeH, scale, p0, p1, p2, p3 };
+      }
+
+      function cubicBezier(p0, p1, p2, p3, t) {
+        const u = 1 - t;
+        const tt = t * t, uu = u * u;
+        const uuu = uu * u, ttt = tt * t;
+        return {
+          x: uuu * p0.x + 3 * uu * t * p1.x + 3 * u * tt * p2.x + ttt * p3.x,
+          y: uuu * p0.y + 3 * uu * t * p1.y + 3 * u * tt * p2.y + ttt * p3.y
+        };
+      }
+
+      function drawFireworkTube(elapsed) {
+        if (appPhase === "main") return;
+        const g = getTubeGeometry(elapsed);
+        const { cx, topY, botY, tubeW, tubeH, scale, p0, p1, p2, p3 } = g;
+        const rx = tubeW * 0.5;
+        const ry = 14 * scale;
+
+        ctx.save();
+
+        // Soft warm aura behind the tube
+        const aura = ctx.createRadialGradient(cx, (topY + botY) * 0.5, rx * 0.2, cx, (topY + botY) * 0.5, tubeH * 1.15);
+        aura.addColorStop(0, "rgba(255, 190, 60, 0.20)");
+        aura.addColorStop(0.55, "rgba(220, 30, 80, 0.08)");
+        aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = aura;
+        ctx.fillRect(cx - tubeH * 1.2, topY - tubeH * 0.6, tubeH * 2.4, tubeH * 2.2);
+
+        // Bottom golden base rim
+        ctx.beginPath();
+        ctx.ellipse(cx, botY, rx * 1.05, ry * 1.1, 0, 0, Math.PI * 2);
+        const botGrad = ctx.createLinearGradient(cx - rx, botY, cx + rx, botY);
+        botGrad.addColorStop(0, "#9e6b14");
+        botGrad.addColorStop(0.35, "#ffe484");
+        botGrad.addColorStop(0.65, "#f5b82e");
+        botGrad.addColorStop(1, "#7c500c");
+        ctx.fillStyle = botGrad;
+        ctx.fill();
+
+        // Cylinder crimson body with 3D cylindrical shading
+        ctx.beginPath();
+        ctx.moveTo(cx - rx, topY);
+        ctx.lineTo(cx - rx * 1.03, botY);
+        ctx.ellipse(cx, botY, rx * 1.03, ry, 0, Math.PI, 0, true);
+        ctx.lineTo(cx + rx, topY);
+        ctx.ellipse(cx, topY, rx, ry, 0, 0, Math.PI, false);
+        ctx.closePath();
+
+        const bodyGrad = ctx.createLinearGradient(cx - rx, topY, cx + rx, topY);
+        bodyGrad.addColorStop(0, "#4f0514");
+        bodyGrad.addColorStop(0.24, "#b81230");
+        bodyGrad.addColorStop(0.45, "#e01e41");
+        bodyGrad.addColorStop(0.75, "#9c0d28");
+        bodyGrad.addColorStop(1, "#3d030e");
+        ctx.fillStyle = bodyGrad;
+        ctx.fill();
+
+        // Decorative gold horizontal bands
+        ctx.fillStyle = botGrad;
+        ctx.fillRect(cx - rx + 1, topY + 18 * scale, tubeW - 2, 7 * scale);
+        ctx.fillRect(cx - rx - 1, botY - 26 * scale, tubeW + 2, 7 * scale);
+
+        // Front "2027 新年礼花" golden medallion plaque (dead-center!)
+        const pw = tubeW * 0.72;
+        const ph = tubeH * 0.50;
+        const py = (topY + botY) * 0.5 - ph * 0.5;
+        ctx.fillStyle = "rgba(62, 5, 16, 0.86)";
+        ctx.strokeStyle = "#ffd966";
+        ctx.lineWidth = 2.2 * scale;
+        ctx.beginPath();
+        if (ctx.roundRect) {
+          ctx.roundRect(cx - pw * 0.5, py, pw, ph, 10 * scale);
+        } else {
+          ctx.rect(cx - pw * 0.5, py, pw, ph);
+        }
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#ffe98a";
+        ctx.font = `900 ${Math.round(25 * scale)}px "Segoe UI", sans-serif`;
+        ctx.fillText("2027", cx, py + ph * 0.37);
+
+        ctx.fillStyle = "#fff1c7";
+        ctx.font = `700 ${Math.round(13 * scale)}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+        ctx.fillText("新年礼花", cx, py + ph * 0.72);
+
+        // Top metallic gold collar & dark mortar mouth
+        ctx.beginPath();
+        ctx.ellipse(cx, topY, rx * 1.04, ry * 1.08, 0, 0, Math.PI * 2);
+        ctx.fillStyle = botGrad;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.ellipse(cx, topY, rx * 0.82, ry * 0.78, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "#160a10";
+        ctx.fill();
+
+        // Draw centered S-curved fuse (shortens as it burns!)
+        if (!hasLaunchedMainRocket) {
+          const maxT = appPhase === "igniting" ? Math.max(0.02, 1 - fuseBurnProgress) : 1.0;
+          const steps = 28;
+          ctx.beginPath();
+          for (let i = 0; i <= steps; i++) {
+            const pt = cubicBezier(p0, p1, p2, p3, (i / steps) * maxT);
+            if (i === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+          }
+          ctx.strokeStyle = "#e6cfa0";
+          ctx.lineWidth = 4.2 * scale;
+          ctx.lineCap = "round";
+          ctx.stroke();
+
+          // Braided twist highlight
+          ctx.setLineDash([4 * scale, 5 * scale]);
+          ctx.strokeStyle = "#a3834c";
+          ctx.lineWidth = 2 * scale;
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Glowing fuse tip beacon
+          const tip = cubicBezier(p0, p1, p2, p3, maxT);
+          const pulse = appPhase === "igniting"
+            ? 14 + Math.random() * 8
+            : 10 + Math.sin(elapsed * 5.2) * 3.5;
+
+          ctx.globalCompositeOperation = "lighter";
+          const tipGlow = ctx.createRadialGradient(tip.x, tip.y, 1, tip.x, tip.y, pulse * 2.1);
+          tipGlow.addColorStop(0, "#ffffff");
+          tipGlow.addColorStop(0.28, "#ffe066");
+          tipGlow.addColorStop(0.6, "rgba(255, 110, 30, 0.55)");
+          tipGlow.addColorStop(1, "rgba(255, 80, 0, 0)");
+          ctx.fillStyle = tipGlow;
+          ctx.beginPath();
+          ctx.arc(tip.x, tip.y, pulse * 2.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      function startFuseIgnition() {
+        if (appPhase !== "intro") return;
+        appPhase = "igniting";
+        fuseBurnProgress = 0;
+        launchTransition = 0;
+        hasLaunchedMainRocket = false;
+
+        sound.ensureContext();
+        sound.playFuseSizzle(1.05);
+
+        fuseCallout.classList.add("hidden");
+        introOverlay.classList.add("hidden");
+        showToast("🔥 引线已点燃！准备迎接 2027 新年烟花...", 2400);
+      }
+
+      function enterMainCurtainPhase() {
+        if (appPhase === "main") return;
+        appPhase = "main";
+        hudTop.classList.add("visible");
+        gestureGuide.classList.add("visible");
+        skyIdiomsLayer.classList.add("visible");
+        // Only detonate the single rocket launched by the user's fuse ignition
+        detonateTextFirework(customFireworkText, W * 0.5, H * 0.34);
+        showToast("✨ 幕布已开启！现在由你的手势或点击点亮夜空吧", 2800);
+      }
+
+      // =========================================================================
+      // 6. Silky Comet-Ribbon Neon Fireworks Engine (5 Gorgeous Morphologies)
+      // =========================================================================
+      const NEON_PALETTES = [
+        [[0, 245, 255], [120, 140, 255]],   // Electric Cyan -> Ice Indigo
+        [[255, 50, 145], [255, 195, 110]],  // Hot Rose -> Champagne Gold
+        [[80, 255, 155], [0, 230, 255]],    // Emerald Mint -> Aqua
+        [[255, 215, 90], [255, 115, 55]],   // Imperial Gold -> Warm Amber
+        [[190, 95, 255], [255, 85, 185]],   // Amethyst Violet -> Neon Pink
+        [[255, 85, 115], [255, 230, 130]],  // Crimson -> Starlight Gold
+        [[0, 255, 225], [255, 65, 190]],    // Synthwave Cyan -> Magenta
+        [[130, 235, 255], [255, 175, 230]]  // Aurora Ice -> Sakura
+      ];
+
+      const particles = [];
+      const rockets = [];
+      const delayedEvents = [];
+      const MAX_PARTICLES = 1600;
+
+      function spawnParticle(
+        x, y, vx, vy, rgb,
+        size = 2.0,
+        life = 1.6,
+        drag = 0.96,
+        gravity = 92,
+        twinkle = 0.45,
+        trailLen = 10,
+        endRgb = null,
+        isGlint = false
+      ) {
+        if (particles.length >= MAX_PARTICLES) particles.shift();
+        const trail = [];
+        for (let i = 0; i < Math.max(2, trailLen); i++) {
+          trail.push({ x, y });
+        }
+        particles.push({
+          x, y, vx, vy,
+          r: rgb[0], g: rgb[1], b: rgb[2],
+          er: endRgb ? endRgb[0] : rgb[0],
+          eg: endRgb ? endRgb[1] : rgb[1],
+          eb: endRgb ? endRgb[2] : rgb[2],
+          size, age: 0, life, drag, gravity, twinkle,
+          trail,
+          trailLen: Math.max(2, trailLen),
+          isGlint,
+          seed: Math.random() * 100
+        });
+      }
+
+      function emitSparkler(x, y, count = 4, rgb = null) {
+        for (let i = 0; i < count; i++) {
+          const c = rgb || (Math.random() > 0.35 ? [255, 225, 130] : [90, 245, 255]);
+          spawnParticle(
+            x + (Math.random() - 0.5) * 5,
+            y + (Math.random() - 0.5) * 5,
+            (Math.random() - 0.5) * 115,
+            (Math.random() - 0.5) * 115 - 20,
+            c,
+            1.4 + Math.random() * 0.9,
+            0.28 + Math.random() * 0.24,
+            0.92,
+            135,
+            0.85,
+            5,
+            [255, 140, 60],
+            false
+          );
+        }
+      }
+
+      function triggerSkyFlash(x, y, rgb, strength = 1.0) {
+        skyFlash = { x: x / W, y: y / H, r: rgb[0], g: rgb[1], b: rgb[2], intensity: Math.min(1.15, strength) };
+        camTrauma = Math.min(1.0, camTrauma + 0.22 * strength);
+      }
+
+      const SHAPES = ["sphere", "star", "willow", "heart", "double"];
+
+      function detonateFirework(x, y, options = {}) {
+        const shape = options.shape || SHAPES[Math.floor(Math.random() * SHAPES.length)];
+        const scale = options.scale ?? (0.82 + Math.random() * 0.58);
+        const pal = options.palette || NEON_PALETTES[Math.floor(Math.random() * NEON_PALETTES.length)];
+        const c1 = pal[0], c2 = pal[1];
+
+        triggerSkyFlash(x, y, c1, scale);
+        sound.playBurst(scale, shape === "willow" || shape === "double");
+
+        // Incandescent core flash sparks
+        for (let i = 0; i < 12; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = (40 + Math.random() * 70) * scale;
+          spawnParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, [255, 252, 235], 2.2 * scale, 0.28, 0.88, 20, 0.2, 4, c1, true);
+        }
+
+        if (shape === "sphere") {
+          // Dual-shell Silky Chrysanthemum (outer neon silk + inner contrasting pistil)
+          const outerCount = Math.floor(88 * Math.min(scale, 1.45));
+          for (let i = 0; i < outerCount; i++) {
+            const a = (i / outerCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.08;
+            const ringJitter = 0.82 + Math.random() * 0.28;
+            const sp = 245 * scale * ringJitter;
+            spawnParticle(
+              x, y, Math.cos(a) * sp, Math.sin(a) * sp,
+              c1,
+              (1.7 + Math.random() * 0.8) * Math.sqrt(scale),
+              1.45 + Math.random() * 0.55,
+              0.958, 92, 0.65,
+              12, c2, i % 5 === 0
+            );
+          }
+          // Inner glowing pistil ring
+          const innerCount = Math.floor(38 * Math.min(scale, 1.4));
+          for (let i = 0; i < innerCount; i++) {
+            const a = (i / innerCount) * Math.PI * 2 + Math.random() * 0.12;
+            const sp = (95 + Math.random() * 45) * scale;
+            spawnParticle(
+              x, y, Math.cos(a) * sp, Math.sin(a) * sp,
+              c2,
+              1.5 * Math.sqrt(scale),
+              1.1 + Math.random() * 0.4,
+              0.95, 75, 0.85,
+              8, [255, 240, 180], i % 4 === 0
+            );
+          }
+        } else if (shape === "star") {
+          // Crisp 5-Pointed Neon Star with silky comet edges
+          const pts = 5, count = Math.floor(110 * Math.min(scale, 1.45));
+          const rot = -Math.PI / 2 + (Math.random() - 0.5) * 0.35;
+          const outR = 265 * scale, inR = 108 * scale;
+          for (let i = 0; i < count; i++) {
+            const t = (i / count) * pts * 2;
+            const seg = Math.floor(t), frac = t - seg;
+            const a0 = (seg / (pts * 2)) * Math.PI * 2 + rot;
+            const a1 = ((seg + 1) / (pts * 2)) * Math.PI * 2 + rot;
+            const r0 = seg % 2 === 0 ? outR : inR;
+            const r1 = seg % 2 === 0 ? inR : outR;
+            const vx = (Math.cos(a0) * r0) * (1 - frac) + (Math.cos(a1) * r1) * frac + (Math.random() - 0.5) * 8;
+            const vy = (Math.sin(a0) * r0) * (1 - frac) + (Math.sin(a1) * r1) * frac + (Math.random() - 0.5) * 8;
+            spawnParticle(
+              x, y, vx, vy,
+              seg % 2 === 0 ? c1 : c2,
+              1.9 * Math.sqrt(scale),
+              1.5 + Math.random() * 0.45,
+              0.952, 58, 0.78,
+              10, c2, i % 4 === 0
+            );
+          }
+        } else if (shape === "willow") {
+          // Ultra-long Champagne-Gold Weeping Willow streamers
+          const count = Math.floor(86 * Math.min(scale, 1.45));
+          const gold = [255, 224, 128];
+          const amber = [255, 145, 55];
+          for (let i = 0; i < count; i++) {
+            const a = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.14;
+            const sp = (115 + Math.random() * 175) * scale;
+            spawnParticle(
+              x, y, Math.cos(a) * sp, Math.sin(a) * sp - 42 * scale,
+              i % 4 === 0 ? c1 : gold,
+              1.65 * Math.sqrt(scale),
+              2.25 + Math.random() * 0.8,
+              0.968, 155, 0.92,
+              16, amber, i % 3 === 0
+            );
+          }
+        } else if (shape === "heart") {
+          // Romantic Rose-Pink & Gold Neon Heart with silky trails
+          const count = Math.floor(105 * Math.min(scale, 1.45));
+          const pink = [255, 55, 145], gold = [255, 200, 140];
+          const s = 14.5 * scale;
+          for (let i = 0; i < count; i++) {
+            const t = (i / count) * Math.PI * 2;
+            const hx = 16 * Math.pow(Math.sin(t), 3);
+            const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+            const layer = 0.92 + Math.random() * 0.16;
+            spawnParticle(
+              x, y, hx * s * layer, hy * s * layer,
+              i % 2 === 0 ? pink : [255, 130, 205],
+              1.9 * Math.sqrt(scale),
+              1.6 + Math.random() * 0.45,
+              0.952, 50, 0.72,
+              10, gold, i % 5 === 0
+            );
+          }
+        } else if (shape === "double") {
+          // Double-burst Peony -> 6 secondary neon mini-chrysanthemums
+          for (let i = 0; i < 52; i++) {
+            const a = (i / 52) * Math.PI * 2 + (Math.random() - 0.5) * 0.1;
+            const sp = (165 + Math.random() * 70) * scale;
+            spawnParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, c1, 1.8 * Math.sqrt(scale), 1.15, 0.956, 78, 0.6, 11, c2, i % 5 === 0);
+          }
+          const subPal = NEON_PALETTES[Math.floor(Math.random() * NEON_PALETTES.length)];
+          for (let s = 0; s < 6; s++) {
+            const ang = (s / 6) * Math.PI * 2 + Math.random() * 0.2;
+            const sx = x + Math.cos(ang) * 102 * scale;
+            const sy = y + Math.sin(ang) * 102 * scale + 10;
+            delayedEvents.push({
+              timeLeft: 0.36 + s * 0.04,
+              fn: () => {
+                sound.playBurst(0.55 * scale, true);
+                for (let k = 0; k < 26; k++) {
+                  const a = (k / 26) * Math.PI * 2 + Math.random() * 0.15;
+                  const sp = (75 + Math.random() * 65) * scale;
+                  spawnParticle(
+                    sx, sy, Math.cos(a) * sp, Math.sin(a) * sp,
+                    k % 2 === 0 ? subPal[0] : subPal[1],
+                    1.55 * Math.sqrt(scale), 1.15 + Math.random() * 0.4,
+                    0.95, 85, 0.88, 9, [255, 240, 180], k % 4 === 0
+                  );
+                }
+              }
+            });
+          }
+        }
+      }
+
+      // Crisp Sparkling Stardust Text Firework ("2027" / Custom)
+      const textCanvas = document.createElement("canvas");
+      const textCtx = textCanvas.getContext("2d", { willReadFrequently: true });
+
+      function detonateTextFirework(text, cx = W * 0.5, cy = H * 0.34) {
+        const label = (text || "2027").trim().slice(0, 10);
+        textCanvas.width = 480;
+        textCanvas.height = 170;
+        textCtx.clearRect(0, 0, textCanvas.width, textCanvas.height);
+
+        const fontSize = label.length <= 4 ? 112 : Math.max(54, Math.floor(390 / label.length));
+        textCtx.font = `900 ${fontSize}px "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif`;
+        textCtx.textAlign = "center";
+        textCtx.textBaseline = "middle";
+        textCtx.fillStyle = "#ffffff";
+        textCtx.fillText(label, textCanvas.width / 2, textCanvas.height / 2);
+
+        const img = textCtx.getImageData(0, 0, textCanvas.width, textCanvas.height).data;
+        const pts = [];
+        const step = label.length <= 4 ? 5 : 4;
+        for (let y = 0; y < textCanvas.height; y += step) {
+          for (let x = 0; x < textCanvas.width; x += step) {
+            if (img[(y * textCanvas.width + x) * 4 + 3] > 140) {
+              pts.push({ x: x - textCanvas.width / 2, y: y - textCanvas.height / 2 });
+            }
+          }
+        }
+
+        triggerSkyFlash(cx, cy, [255, 214, 10], 1.1);
+        sound.playBurst(1.3, true);
+
+        const stride = Math.max(1, Math.floor(pts.length / 360));
+        const scale = Math.min(1.12, W / 940);
+        for (let i = 0; i < pts.length; i += stride) {
+          const p = pts[i];
+          const col = i % 3 === 0 ? [255, 232, 130] : (i % 3 === 1 ? [80, 245, 255] : [255, 115, 200]);
+          spawnParticle(
+            cx + p.x * 0.25 * scale,
+            cy + p.y * 0.25 * scale,
+            p.x * 3.1 * scale,
+            p.y * 3.1 * scale,
+            col,
+            1.65,
+            2.5 + Math.random() * 0.6,
+            0.912,
+            18,
+            0.88,
+            4,
+            [255, 245, 200],
+            i % 6 === 0
+          );
+        }
+      }
+
+      function launchRocketTo(tx, ty, startX = null, startY = null, onDetonate = null) {
+        sound.playLaunch();
+        const pal = NEON_PALETTES[Math.floor(Math.random() * NEON_PALETTES.length)];
+        rockets.push({
+          x: startX !== null ? startX : tx + (Math.random() - 0.5) * 90,
+          y: startY !== null ? startY : H + 15,
+          tx, ty,
+          speed: 780 + Math.random() * 180,
+          palette: pal,
+          onDetonate
+        });
+      }
+
+      function triggerNewYearFinale() {
+        showToast(`🎆 ${customFireworkText} 新年快乐！连环礼花齐放 ✨`, 3000);
+        delayedEvents.push({ timeLeft: 0.1, fn: () => detonateTextFirework(customFireworkText, W * 0.5, H * 0.34) });
+
+        const spots = [
+          { x: W * 0.22, y: H * 0.30, delay: 0.05, shape: "star" },
+          { x: W * 0.78, y: H * 0.30, delay: 0.28, shape: "heart" },
+          { x: W * 0.32, y: H * 0.52, delay: 0.55, shape: "double" },
+          { x: W * 0.68, y: H * 0.52, delay: 0.78, shape: "willow" },
+          { x: W * 0.50, y: H * 0.22, delay: 1.05, shape: "sphere" }
+        ];
+        for (const s of spots) {
+          delayedEvents.push({
+            timeLeft: s.delay,
+            fn: () => detonateFirework(s.x, s.y, { shape: s.shape, scale: 1.1 + Math.random() * 0.28 })
+          });
+        }
+      }
+
+      // =========================================================================
+      // 7. Pointer / Touch / Keyboard Interactions (100% Responsive Everywhere)
+      // =========================================================================
+      let pointerDown = false;
+      let pointerDownTime = 0;
+      let lastMoveBurst = 0;
+      let lastMovePt = null;
+
+      function getCanvasPoint(e) {
+        const rect = canvas.getBoundingClientRect();
+        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      }
+
+      // Direct click or touch on fuse-callout ignites immediately
+      fuseCallout.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        startFuseIgnition();
+      });
+      fuseCallout.addEventListener("click", (e) => {
+        e.stopPropagation();
+        startFuseIgnition();
+      });
+
+      canvas.addEventListener("pointerdown", (e) => {
+        sound.ensureContext();
+        const pt = getCanvasPoint(e);
+        if (appPhase === "intro") {
+          pointerDown = true;
+          const g = getTubeGeometry(elapsed);
+          const tip = cubicBezier(g.p0, g.p1, g.p2, g.p3, 1.0);
+          if (Math.hypot(pt.x - tip.x, pt.y - tip.y) < 120 || Math.hypot(pt.x - g.cx, pt.y - g.baseCenterY) < 165) {
+            startFuseIgnition();
+          }
+          return;
+        }
+        if (appPhase !== "main") return;
+        pointerDown = true;
+        pointerDownTime = performance.now();
+        lastMoveBurst = pointerDownTime;
+        lastMovePt = pt;
+        // Immediate firework on click!
+        detonateFirework(pt.x, pt.y);
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        const pt = getCanvasPoint(e);
+        if (appPhase === "intro") {
+          if (pointerDown || e.buttons > 0) {
+            emitSparkler(pt.x, pt.y, 3, [255, 184, 51]);
+            const g = getTubeGeometry(elapsed);
+            const tip = cubicBezier(g.p0, g.p1, g.p2, g.p3, 1.0);
+            if (Math.hypot(pt.x - tip.x, pt.y - tip.y) < 75) {
+              startFuseIgnition();
+            }
+          }
+          return;
+        }
+        if (appPhase !== "main") return;
+
+        // Point-to-bloom: gliding cursor across the sky leaves sparkler trail & blooms fireworks!
+        // When cursor stops moving, fireworks stop blooming.
+        emitSparkler(pt.x, pt.y, pointerDown ? 5 : 2);
+        const now = performance.now();
+        const dist = lastMovePt ? Math.hypot(pt.x - lastMovePt.x, pt.y - lastMovePt.y) : 999;
+        const cooldown = pointerDown ? 280 : 420;
+        if (now - lastMoveBurst > cooldown && dist > 55) {
+          lastMoveBurst = now;
+          lastMovePt = pt;
+          detonateFirework(pt.x, pt.y, { scale: 0.78 + Math.random() * 0.45 });
+        }
+      });
+
+      canvas.addEventListener("pointerup", (e) => {
+        if (!pointerDown || appPhase !== "main") {
+          pointerDown = false;
+          return;
+        }
+        pointerDown = false;
+        const pt = getCanvasPoint(e);
+        const held = performance.now() - pointerDownTime;
+        if (held >= 380) {
+          // Bonus mega firework on long-press release
+          detonateFirework(pt.x, pt.y, {
+            scale: Math.min(1.65, 1.25 + held / 1600),
+            shape: Math.random() > 0.45 ? "double" : "willow"
+          });
+        }
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space" && document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "TEXTAREA") {
+          e.preventDefault();
+          if (appPhase === "intro") startFuseIgnition();
+          else if (appPhase === "main") triggerNewYearFinale();
+        }
+      });
+
+      // =========================================================================
+      // 8. Optional Google MediaPipe Hands (Dynamic Import for Standalone HTTPS)
+      // =========================================================================
+      const btnCamera = document.getElementById("btn-camera");
+      const btnIntroCamera = document.getElementById("btn-intro-camera");
+      const cameraPip = document.getElementById("camera-pip");
+      const videoEl = document.getElementById("webcam-video");
+      const overlayCanvas = document.getElementById("hand-overlay");
+      const overlayCtx = overlayCanvas.getContext("2d");
+      const gestureStatusEl = document.getElementById("gesture-status");
+
+      let handLandmarker = null;
+      let cameraActive = false;
+      let mediaStream = null;
+      let lastVideoTime = -1;
+
+      const handStates = [
+        { isPinching: false, pinchStart: 0, lastBurst: 0, lastFinale: 0, lastPos: null },
+        { isPinching: false, pinchStart: 0, lastBurst: 0, lastFinale: 0, lastPos: null }
+      ];
+
+      const HAND_CONNECTIONS = [
+        [0,1],[1,2],[2,3],[3,4],
+        [0,5],[5,6],[6,7],[7,8],
+        [5,9],[9,10],[10,11],[11,12],
+        [9,13],[13,14],[14,15],[15,16],
+        [13,17],[17,18],[18,19],[19,20],[0,17]
+      ];
+
+      function syncCameraButtons(label, active, disabled = false) {
+        [btnCamera, btnIntroCamera].forEach(b => {
+          b.textContent = label;
+          b.disabled = disabled;
+          b.classList.toggle("active", active);
+        });
+      }
+
+      async function toggleCamera() {
+        sound.ensureContext();
+        if (cameraActive) {
+          cameraActive = false;
+          if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+          cameraPip.classList.remove("visible");
+          syncCameraButtons(appPhase === "intro" ? "📷 开启手势点燃" : "📷 开启手势识别", false, false);
+          gestureStatusEl.textContent = "等待手势...";
+          return;
+        }
+        syncCameraButtons("⏳ 加载手势模型...", false, true);
+        try {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error("当前浏览器不支持摄像头访问（请确保在 HTTPS 页面下打开）");
+          }
+          if (!handLandmarker) {
+            const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs");
+            const fileset = await vision.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm");
+            try {
+              handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
+                baseOptions: {
+                  modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+                  delegate: "GPU"
+                },
+                runningMode: "VIDEO",
+                numHands: 2,
+                minHandDetectionConfidence: 0.52,
+                minHandPresenceConfidence: 0.52,
+                minTrackingConfidence: 0.52
+              });
+            } catch {
+              handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
+                baseOptions: {
+                  modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+                  delegate: "CPU"
+                },
+                runningMode: "VIDEO",
+                numHands: 2
+              });
+            }
+          }
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" },
+            audio: false
+          });
+          videoEl.srcObject = mediaStream;
+          await videoEl.play();
+          overlayCanvas.width = videoEl.videoWidth || 640;
+          overlayCanvas.height = videoEl.videoHeight || 480;
+          cameraActive = true;
+          cameraPip.classList.add("visible");
+          syncCameraButtons("🟢 关闭手势识别", true, false);
+          if (appPhase === "intro") {
+            showToast("✨ 手势已开启！伸出食指靠近屏幕正中的引线即可点燃", 3600);
+          } else {
+            showToast("✨ 手势已开启！食指指哪炸哪 · 捏合蓄力 · 五指齐放 2027", 3600);
+          }
+        } catch (err) {
+          console.error(err);
+          showToast("⚠️ 无法开启摄像头手势：" + (err.message || "请检查浏览器摄像头权限"), 4800);
+          syncCameraButtons(appPhase === "intro" ? "📷 开启手势点燃" : "📷 开启手势识别", false, false);
+        }
+      }
+
+      function handleHandResults(res, now) {
+        overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+        if (!res || !res.landmarks || res.landmarks.length === 0) {
+          gestureStatusEl.textContent = "未检测到手部";
+          handStates.forEach(s => { s.isPinching = false; });
+          return;
+        }
+
+        let statusLabel = "检测到手部";
+
+        res.landmarks.forEach((lm, handIdx) => {
+          if (handIdx >= handStates.length) return;
+          const st = handStates[handIdx];
+
+          // Draw mirrored neon hand skeleton on corner PiP
+          overlayCtx.strokeStyle = handIdx === 0 ? "rgba(0, 245, 255, 0.88)" : "rgba(255, 50, 145, 0.88)";
+          overlayCtx.lineWidth = 2.4;
+          for (const [a, b] of HAND_CONNECTIONS) {
+            overlayCtx.beginPath();
+            overlayCtx.moveTo((1 - lm[a].x) * overlayCanvas.width, lm[a].y * overlayCanvas.height);
+            overlayCtx.lineTo((1 - lm[b].x) * overlayCanvas.width, lm[b].y * overlayCanvas.height);
+            overlayCtx.stroke();
+          }
+          overlayCtx.fillStyle = "#ffd60a";
+          for (const pt of lm) {
+            overlayCtx.beginPath();
+            overlayCtx.arc((1 - pt.x) * overlayCanvas.width, pt.y * overlayCanvas.height, 3, 0, Math.PI * 2);
+            overlayCtx.fill();
+          }
+
+          const indexTip = lm[8];
+          const thumbTip = lm[4];
+          const sx = (1 - indexTip.x) * W;
+          const sy = indexTip.y * H;
+
+          // INTRO PHASE: First gesture lights the centered fuse!
+          if (appPhase === "intro") {
+            emitSparkler(sx, sy, 5, [255, 195, 65]);
+            statusLabel = "🔥 靠近引线点燃！";
+            const g = getTubeGeometry(elapsed);
+            const fTip = cubicBezier(g.p0, g.p1, g.p2, g.p3, 1.0);
+            if (Math.hypot(sx - fTip.x, sy - fTip.y) < 105) {
+              startFuseIgnition();
+            }
+            return;
+          }
+
+          if (appPhase !== "main") {
+            statusLabel = "🚀 礼花升空中...";
+            return;
+          }
+
+          // MAIN PHASE: Full 3-gesture choreography (per hand)
+          const indexUp  = lm[8].y  < lm[6].y  - 0.02;
+          const middleUp = lm[12].y < lm[10].y - 0.02;
+          const ringUp   = lm[16].y < lm[14].y - 0.02;
+          const pinkyUp  = lm[20].y < lm[18].y - 0.02;
+          const thumbOut = Math.hypot(lm[4].x - lm[9].x, lm[4].y - lm[9].y) > 0.13;
+
+          const pinchDist = Math.hypot(thumbTip.x - indexTip.x, thumbTip.y - indexTip.y);
+          const isPinch = pinchDist < 0.058;
+          const isOpenPalm = indexUp && middleUp && ringUp && pinkyUp && thumbOut && !isPinch;
+
+          if (isOpenPalm) {
+            statusLabel = "🖐️ 五指齐放！";
+            st.isPinching = false;
+            emitSparkler(sx, sy, 6, [255, 220, 90]);
+            if (now - st.lastFinale > 3800) {
+              st.lastFinale = now;
+              triggerNewYearFinale();
+            }
+          } else if (isPinch) {
+            statusLabel = "🤏 捏合蓄力中...";
+            if (!st.isPinching) {
+              st.isPinching = true;
+              st.pinchStart = now;
+            }
+            const px = (1 - (thumbTip.x + indexTip.x) * 0.5) * W;
+            const py = ((thumbTip.y + indexTip.y) * 0.5) * H;
+            emitSparkler(px, py, 6, [255, 70, 165]);
+          } else {
+            if (st.isPinching) {
+              const held = now - st.pinchStart;
+              st.isPinching = false;
+              if (held > 120) {
+                statusLabel = "💥 蓄力大礼花！";
+                detonateFirework(sx, sy, {
+                  scale: Math.min(1.65, 1.25 + held / 1500),
+                  shape: Math.random() > 0.4 ? "double" : "willow"
+                });
+                st.lastBurst = now;
+                return;
+              }
+            }
+
+            if (indexUp) {
+              statusLabel = "☝️ 食指烟花";
+              emitSparkler(sx, sy, 4);
+              const moved = st.lastPos ? Math.hypot(sx - st.lastPos.x, sy - st.lastPos.y) : 999;
+              if (now - st.lastBurst > 380 && (moved > 45 || now - st.lastBurst > 1100)) {
+                st.lastBurst = now;
+                st.lastPos = { x: sx, y: sy };
+                detonateFirework(sx, sy);
+              }
+            } else {
+              statusLabel = "✋ 伸出食指放烟花";
+            }
+          }
+        });
+
+        gestureStatusEl.textContent = statusLabel;
+      }
+
+      // =========================================================================
+      // 9. UI Controls & Custom Idioms Modal
+      // =========================================================================
+      document.getElementById("btn-intro-ignite").addEventListener("click", startFuseIgnition);
+      btnCamera.addEventListener("click", toggleCamera);
+      btnIntroCamera.addEventListener("click", toggleCamera);
+
+      document.getElementById("btn-finale").addEventListener("click", () => {
+        sound.ensureContext();
+        triggerNewYearFinale();
+      });
+
+      const btnSound = document.getElementById("btn-sound");
+      btnSound.addEventListener("click", () => {
+        sound.enabled = !sound.enabled;
+        btnSound.textContent = sound.enabled ? "🔊 音效: 开" : "🔇 音效: 关";
+        if (sound.enabled) sound.ensureContext();
+      });
+
+      const modal = document.getElementById("blessing-modal");
+      const inputText = document.getElementById("input-firework-text");
+      const inputBlessings = document.getElementById("input-blessings");
+
+      document.getElementById("btn-blessing").addEventListener("click", () => {
+        inputText.value = customFireworkText;
+        inputBlessings.value = idiomsList.join("\n");
+        modal.classList.add("open");
+      });
+      document.getElementById("btn-close-modal").addEventListener("click", () => modal.classList.remove("open"));
+      modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
+
+      function applyModal() {
+        const t = inputText.value.trim();
+        if (t) customFireworkText = t;
+        const lines = inputBlessings.value.split(/[\n,，\s]+/).map(s => s.trim()).filter(Boolean);
+        if (lines.length > 0) {
+          idiomsList = lines;
+          rebuildSkyIdioms();
+        }
+      }
+
+      document.getElementById("btn-save-blessing").addEventListener("click", () => {
+        applyModal();
+        modal.classList.remove("open");
+        showToast("✨ 空中四字成语已更新！");
+      });
+
+      document.getElementById("btn-test-text").addEventListener("click", () => {
+        applyModal();
+        modal.classList.remove("open");
+        sound.ensureContext();
+        detonateTextFirework(customFireworkText, W * 0.5, H * 0.34);
+      });
+
+      document.getElementById("btn-copy-link").addEventListener("click", async () => {
+        applyModal();
+        try {
+          const u = new URL(window.location.href);
+          u.searchParams.set("text", customFireworkText);
+          u.searchParams.set("msg", idiomsList.slice(0, 10).join("|"));
+          await navigator.clipboard.writeText(u.toString());
+          showToast("🔗 已复制专属祝福链接！");
+        } catch {
+          showToast("✨ 祝福参数已保存！");
+        }
+      });
+
+      // =========================================================================
+      // 10. Main 60fps Animation Loop
+      // =========================================================================
+      let lastTime = performance.now();
+      let elapsed = 0;
+      let autoTimer = 2.6;
+
+      function frame(now) {
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+        elapsed += dt;
+
+        // Camera shake offset
+        let shakeX = 0, shakeY = 0;
+        if (camTrauma > 0.002) {
+          const s = camTrauma * camTrauma * 9;
+          shakeX = (Math.random() - 0.5) * s;
+          shakeY = (Math.random() - 0.5) * s;
+          camTrauma = Math.max(0, camTrauma - dt * 1.9);
+        }
+
+        ctx.save();
+        ctx.translate(shakeX, shakeY);
+
+        // 1. Deep velvet winter night gradient sky
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+        skyGrad.addColorStop(0, "#020512");
+        skyGrad.addColorStop(0.55, "#060e26");
+        skyGrad.addColorStop(1, "#0c1738");
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(-20, -20, W + 40, H + 40);
+
+        // Subtle localized neon flash glow on sky
+        if (skyFlash.intensity > 0.01) {
+          const fx = skyFlash.x * W, fy = skyFlash.y * H;
+          const fg = ctx.createRadialGradient(fx, fy, 10, fx, fy, Math.max(W, H) * 0.48);
+          fg.addColorStop(0, `rgba(${skyFlash.r},${skyFlash.g},${skyFlash.b},${(skyFlash.intensity * 0.18).toFixed(3)})`);
+          fg.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = fg;
+          ctx.fillRect(0, 0, W, H);
+          skyFlash.intensity = Math.max(0, skyFlash.intensity - dt * 1.7);
+        }
+
+        // 2. Delicate pinpoint stars (no snow)
+        for (let i = 0; i < stars.length; i++) {
+          const st = stars[i];
+          const a = 0.22 + 0.58 * (0.5 + 0.5 * Math.sin(elapsed * st.speed + st.phase));
+          ctx.fillStyle = `hsla(${st.hue}, 75%, 90%, ${a.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(st.x * W, st.y * H, st.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 3. Intro / Igniting 3D Firework Tube
+        if (appPhase === "intro") {
+          const g = getTubeGeometry(elapsed);
+          const tip = cubicBezier(g.p0, g.p1, g.p2, g.p3, 1.0);
+          fuseCallout.style.left = `${tip.x}px`;
+          fuseCallout.style.top = `${tip.y}px`;
+          drawFireworkTube(elapsed);
+        } else if (appPhase === "igniting") {
+          const g = getTubeGeometry(elapsed);
+          if (fuseBurnProgress < 1.0) {
+            fuseBurnProgress = Math.min(1.0, fuseBurnProgress + dt / 1.02);
+            const remT = Math.max(0.02, 1 - fuseBurnProgress);
+            const burnPt = cubicBezier(g.p0, g.p1, g.p2, g.p3, remT);
+            emitSparkler(burnPt.x, burnPt.y, 5, [255, 195, 65]);
+            emitSparkler(burnPt.x, burnPt.y, 2, [255, 95, 45]);
+          } else {
+            if (!hasLaunchedMainRocket) {
+              hasLaunchedMainRocket = true;
+              camTrauma = 0.52;
+              const mouth = g.p0;
+              for (let i = 0; i < 32; i++) {
+                spawnParticle(
+                  mouth.x, mouth.y,
+                  (Math.random() - 0.5) * 180,
+                  -(170 + Math.random() * 260),
+                  i % 2 === 0 ? [255, 220, 95] : [0, 245, 255],
+                  1.9, 0.65, 0.94, 140, 0.8, 8, [255, 120, 40], false
+                );
+              }
+              launchRocketTo(W * 0.5, H * 0.34, mouth.x, mouth.y, () => enterMainCurtainPhase());
+            }
+            launchTransition = Math.min(1.0, launchTransition + dt * 1.5);
+          }
+          drawFireworkTube(elapsed);
+        }
+
+        // 4. Delayed choreography events
+        for (let i = delayedEvents.length - 1; i >= 0; i--) {
+          delayedEvents[i].timeLeft -= dt;
+          if (delayedEvents[i].timeLeft <= 0) {
+            const ev = delayedEvents.splice(i, 1)[0];
+            ev.fn();
+          }
+        }
+
+        // 5. Rockets
+        for (let i = rockets.length - 1; i >= 0; i--) {
+          const r = rockets[i];
+          const dx = r.tx - r.x, dy = r.ty - r.y;
+          const dist = Math.hypot(dx, dy);
+          const step = r.speed * dt;
+          if (dist <= step) {
+            if (r.onDetonate) r.onDetonate();
+            else detonateFirework(r.tx, r.ty, { palette: r.palette });
+            rockets.splice(i, 1);
+          } else {
+            r.x += (dx / dist) * step;
+            r.y += (dy / dist) * step;
+            emitSparkler(r.x, r.y, 3, r.palette[0]);
+          }
+        }
+
+        // 6. Render Silky Comet-Ribbon Neon Firework Trails (Additive Blending)
+        ctx.globalCompositeOperation = "lighter";
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        const dragScale = dt * 60;
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.age += dt;
+          if (p.age >= p.life) {
+            particles.splice(i, 1);
+            continue;
+          }
+
+          const df = Math.pow(p.drag, dragScale);
+          p.vx *= df;
+          p.vy = p.vy * df + p.gravity * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+
+          // Update trail history ring
+          p.trail.pop();
+          p.trail.unshift({ x: p.x, y: p.y });
+
+          const prog = p.age / p.life;
+          let alpha = 1 - Math.pow(prog, 1.75);
+          if (p.twinkle > 0 && prog > 0.38) {
+            const fl = 0.35 + 0.65 * Math.sin(elapsed * 28 + p.seed);
+            alpha *= (1 - p.twinkle) + p.twinkle * fl;
+          }
+
+          // Smooth color temperature transition (start color -> end color)
+          const cr = Math.round(p.r + (p.er - p.r) * prog);
+          const cg = Math.round(p.g + (p.eg - p.g) * prog);
+          const cb = Math.round(p.b + (p.eb - p.b) * prog);
+          const sz = Math.max(0.55, p.size * (1 - prog * 0.45));
+
+          const head = p.trail[0];
+          const tail = p.trail[p.trail.length - 1];
+          const trailDist = Math.hypot(head.x - tail.x, head.y - tail.y);
+
+          if (trailDist > 1.2) {
+            // Outer silky neon glow ribbon
+            const gradGlow = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+            gradGlow.addColorStop(0, `rgba(${cr},${cg},${cb},0)`);
+            gradGlow.addColorStop(1, `rgba(${cr},${cg},${cb},${(alpha * 0.36).toFixed(3)})`);
+            ctx.strokeStyle = gradGlow;
+            ctx.lineWidth = sz * 3.4;
+            ctx.beginPath();
+            ctx.moveTo(tail.x, tail.y);
+            for (let k = p.trail.length - 2; k >= 0; k--) {
+              ctx.lineTo(p.trail[k].x, p.trail[k].y);
+            }
+            ctx.stroke();
+
+            // Crisp luminous silk core streak
+            const gradCore = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+            gradCore.addColorStop(0, `rgba(${cr},${cg},${cb},0)`);
+            gradCore.addColorStop(0.65, `rgba(${cr},${cg},${cb},${(alpha * 0.85).toFixed(3)})`);
+            gradCore.addColorStop(1, `rgba(${Math.min(255, cr + 95)},${Math.min(255, cg + 95)},${Math.min(255, cb + 95)},${alpha.toFixed(3)})`);
+            ctx.strokeStyle = gradCore;
+            ctx.lineWidth = sz * 1.15;
+            ctx.stroke();
+          }
+
+          // Hot pinpoint spark head (+ soft halo when slow, e.g. glowing "2027" text stardust)
+          if (trailDist <= 2.4) {
+            ctx.fillStyle = `rgba(${cr},${cg},${cb},${(alpha * 0.34).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(head.x, head.y, sz * 2.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = `rgba(${Math.min(255, cr + 120)},${Math.min(255, cg + 120)},${Math.min(255, cb + 120)},${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(head.x, head.y, sz * 0.95, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Delicate 4-point star flare glint on hero sparks
+          if (p.isGlint && alpha > 0.28) {
+            const flLen = sz * (3.2 + 1.8 * Math.sin(elapsed * 22 + p.seed));
+            ctx.strokeStyle = `rgba(255,255,255,${(alpha * 0.55).toFixed(3)})`;
+            ctx.lineWidth = 0.85;
+            ctx.beginPath();
+            ctx.moveTo(head.x - flLen, head.y);
+            ctx.lineTo(head.x + flLen, head.y);
+            ctx.moveTo(head.x, head.y - flLen);
+            ctx.lineTo(head.x, head.y + flLen);
+            ctx.stroke();
+          }
+        }
+        ctx.globalCompositeOperation = "source-over";
+        ctx.restore();
+
+        // 8. Update sky-floating idioms
+        updateSkyIdioms(dt, elapsed);
+
+        // 9. MediaPipe Hands multi-gesture video loop
+        if (cameraActive && handLandmarker && videoEl.readyState >= 2 && videoEl.currentTime !== lastVideoTime) {
+          lastVideoTime = videoEl.currentTime;
+          const res = handLandmarker.detectForVideo(videoEl, now);
+          handleHandResults(res, now);
+        }
+
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
