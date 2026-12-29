@@ -560,10 +560,10 @@
   </header>
 
   <aside class="gesture-guide" id="gesture-guide">
-    <div class="guide-pill">☝️ <strong>食指划动</strong>：仙女棒流光 + 指哪炸哪</div>
+    <div class="guide-pill">☝️ <strong>食指静止</strong>：璀璨仙女棒 · <strong>挥动</strong>：指哪炸哪</div>
     <div class="guide-pill">🤏 <strong>捏合松开</strong>：蓄力发射特大号礼花</div>
     <div class="guide-pill">🖐️ <strong>张开五指</strong>：触发 2027 新年连环齐放</div>
-    <div class="guide-pill">🖱️ <strong>鼠标 / 触屏</strong>：点击放烟花 · 长按蓄力</div>
+    <div class="guide-pill">🖱️ <strong>鼠标 / 触屏</strong>：点击或移动放烟花 · 长按蓄力</div>
   </aside>
 
   <div class="camera-pip" id="camera-pip">
@@ -1445,7 +1445,7 @@
       });
 
       // =========================================================================
-      // 8. Optional Google MediaPipe Hands (Dynamic Import for Standalone HTTPS)
+      // 8. Fast Google MediaPipe Hands (Same-Origin Model + Instant Webcam + Full Gestures)
       // =========================================================================
       const btnCamera = document.getElementById("btn-camera");
       const btnIntroCamera = document.getElementById("btn-intro-camera");
@@ -1456,13 +1456,14 @@
       const gestureStatusEl = document.getElementById("gesture-status");
 
       let handLandmarker = null;
+      let modelLoadingPromise = null;
       let cameraActive = false;
       let mediaStream = null;
       let lastVideoTime = -1;
 
       const handStates = [
-        { isPinching: false, pinchStart: 0, lastBurst: 0, lastFinale: 0, lastPos: null },
-        { isPinching: false, pinchStart: 0, lastBurst: 0, lastFinale: 0, lastPos: null }
+        { active: false, mode: "idle", x: 0, y: 0, prevX: 0, prevY: 0, prevTime: 0, speed: 0, isPinching: false, pinchStart: 0, lastBurst: 0, lastBurstPos: null, lastFinale: 0 },
+        { active: false, mode: "idle", x: 0, y: 0, prevX: 0, prevY: 0, prevTime: 0, speed: 0, isPinching: false, pinchStart: 0, lastBurst: 0, lastBurstPos: null, lastFinale: 0 }
       ];
 
       const HAND_CONNECTIONS = [
@@ -1473,6 +1474,104 @@
         [13,17],[17,18],[18,19],[19,20],[0,17]
       ];
 
+      // Lush 360-degree sizzling handheld sparkler (仙女棒) effect at fingertip!
+      function emitHandheldSparkler(x, y) {
+        const count = 9;
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 55 + Math.random() * 195;
+          const hotGold = Math.random() > 0.28 ? [255, 236, 155] : [255, 185, 75];
+          const endAmber = [255, 110, 35];
+          spawnParticle(
+            x + (Math.random() - 0.5) * 3,
+            y + (Math.random() - 0.5) * 3,
+            Math.cos(a) * sp,
+            Math.sin(a) * sp - 12,
+            hotGold,
+            1.15 + Math.random() * 0.85,
+            0.22 + Math.random() * 0.24,
+            0.90,
+            125,
+            0.95,
+            6,
+            endAmber,
+            i % 3 === 0
+          );
+        }
+      }
+
+      // Visible glowing fingertip cursor on the main canvas so the user feels instant hand tracking!
+      function drawHandCursors(elapsed) {
+        if (!cameraActive) return;
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+
+        for (let i = 0; i < handStates.length; i++) {
+          const st = handStates[i];
+          if (!st.active) continue;
+
+          const x = st.x;
+          const y = st.y;
+          const pulse = 1 + 0.14 * Math.sin(elapsed * 9 + i);
+
+          if (st.mode === "sparkler" || st.mode === "ignite") {
+            // Radiant golden-white handheld sparkler star core!
+            const r = 34 * pulse;
+            const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+            g.addColorStop(0, "rgba(255, 255, 255, 0.98)");
+            g.addColorStop(0.22, "rgba(255, 232, 130, 0.85)");
+            g.addColorStop(0.55, "rgba(255, 145, 45, 0.35)");
+            g.addColorStop(1, "rgba(255, 100, 20, 0)");
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Crisp rotating 8-ray starlight flare
+            const rayLen = 22 * pulse;
+            ctx.strokeStyle = "rgba(255, 248, 210, 0.88)";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(x - rayLen, y); ctx.lineTo(x + rayLen, y);
+            ctx.moveTo(x, y - rayLen); ctx.lineTo(x, y + rayLen);
+            const diag = rayLen * 0.62;
+            ctx.moveTo(x - diag, y - diag); ctx.lineTo(x + diag, y + diag);
+            ctx.moveTo(x - diag, y + diag); ctx.lineTo(x + diag, y - diag);
+            ctx.stroke();
+          } else if (st.mode === "pinch") {
+            // Pulsing neon-pink charge orb
+            const r = 28 * pulse;
+            const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+            g.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+            g.addColorStop(0.35, "rgba(255, 65, 165, 0.78)");
+            g.addColorStop(1, "rgba(255, 40, 130, 0)");
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            // Crisp neon cyan/gold pointer ring while waving fireworks or open palm
+            const ringCol = st.mode === "finale" ? "rgba(255, 220, 90, 0.9)" : "rgba(0, 245, 255, 0.88)";
+            const g = ctx.createRadialGradient(x, y, 1, x, y, 22);
+            g.addColorStop(0, "rgba(255, 255, 255, 0.92)");
+            g.addColorStop(0.4, ringCol);
+            g.addColorStop(1, "rgba(0, 245, 255, 0)");
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(x, y, 22, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = ringCol;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(x, y, 14 * pulse, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+
+        ctx.restore();
+      }
+
       function syncCameraButtons(label, active, disabled = false) {
         [btnCamera, btnIntroCamera].forEach(b => {
           b.textContent = label;
@@ -1481,47 +1580,69 @@
         });
       }
 
+      // Preload MediaPipe model from same-origin GitHub Pages first (fast!), fallback to Google Storage
+      function loadHandLandmarkerOnce() {
+        if (handLandmarker) return Promise.resolve(handLandmarker);
+        if (modelLoadingPromise) return modelLoadingPromise;
+
+        modelLoadingPromise = (async () => {
+          const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs");
+          const fileset = await vision.FilesetResolver.forVisionTasks(
+            "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm"
+          );
+          const localModelUrl = new URL("./models/hand_landmarker.task", window.location.href).href;
+          const fallbackModelUrl = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+
+          const tryCreate = async (modelAssetPath, delegate) => {
+            return vision.HandLandmarker.createFromOptions(fileset, {
+              baseOptions: { modelAssetPath, delegate },
+              runningMode: "VIDEO",
+              numHands: 2,
+              minHandDetectionConfidence: 0.45,
+              minHandPresenceConfidence: 0.45,
+              minTrackingConfidence: 0.45
+            });
+          };
+
+          try {
+            handLandmarker = await tryCreate(localModelUrl, "GPU");
+          } catch {
+            try {
+              handLandmarker = await tryCreate(localModelUrl, "CPU");
+            } catch {
+              handLandmarker = await tryCreate(fallbackModelUrl, "GPU").catch(() => tryCreate(fallbackModelUrl, "CPU"));
+            }
+          }
+          return handLandmarker;
+        })();
+
+        return modelLoadingPromise;
+      }
+
+      // Silently warm up model in the background on HTTPS/localhost so clicking camera is near-instant!
+      if (window.location.protocol === "https:" || window.location.hostname === "localhost") {
+        setTimeout(() => { loadHandLandmarkerOnce().catch(() => {}); }, 800);
+      }
+
       async function toggleCamera() {
         sound.ensureContext();
         if (cameraActive) {
           cameraActive = false;
+          handStates.forEach(s => { s.active = false; s.isPinching = false; });
           if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
           cameraPip.classList.remove("visible");
           syncCameraButtons(appPhase === "intro" ? "📷 开启手势点燃" : "📷 开启手势识别", false, false);
           gestureStatusEl.textContent = "等待手势...";
           return;
         }
-        syncCameraButtons("⏳ 加载手势模型...", false, true);
+
+        syncCameraButtons("⏳ 开启摄像头...", false, true);
         try {
           if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
             throw new Error("当前浏览器不支持摄像头访问（请确保在 HTTPS 页面下打开）");
           }
-          if (!handLandmarker) {
-            const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs");
-            const fileset = await vision.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm");
-            try {
-              handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
-                baseOptions: {
-                  modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-                  delegate: "GPU"
-                },
-                runningMode: "VIDEO",
-                numHands: 2,
-                minHandDetectionConfidence: 0.52,
-                minHandPresenceConfidence: 0.52,
-                minTrackingConfidence: 0.52
-              });
-            } catch {
-              handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
-                baseOptions: {
-                  modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-                  delegate: "CPU"
-                },
-                runningMode: "VIDEO",
-                numHands: 2
-              });
-            }
-          }
+
+          // Step 1: Open webcam IMMEDIATELY so the user sees themselves right away (~0.3s)!
           mediaStream = await navigator.mediaDevices.getUserMedia({
             video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" },
             audio: false
@@ -1530,16 +1651,29 @@
           await videoEl.play();
           overlayCanvas.width = videoEl.videoWidth || 640;
           overlayCanvas.height = videoEl.videoHeight || 480;
+
           cameraActive = true;
           cameraPip.classList.add("visible");
+          gestureStatusEl.textContent = handLandmarker ? "✅ 手势已就绪" : "⏳ 加载手势模型...";
           syncCameraButtons("🟢 关闭手势识别", true, false);
+
+          // Step 2: Finish model load in parallel if not already preloaded
+          if (!handLandmarker) {
+            showToast("📷 摄像头已开启，正在完成手势模型加载...", 3000);
+            await loadHandLandmarkerOnce();
+          }
+
+          gestureStatusEl.textContent = "✅ 请伸出食指";
           if (appPhase === "intro") {
-            showToast("✨ 手势已开启！伸出食指靠近屏幕正中的引线即可点燃", 3600);
+            showToast("✨ 手势已就绪！伸出食指移到屏幕正中的引线即可点燃", 3600);
           } else {
-            showToast("✨ 手势已开启！食指指哪炸哪 · 捏合蓄力 · 五指齐放 2027", 3600);
+            showToast("✨ 手势已就绪！食指不动=仙女棒 · 挥动食指=放烟花", 3800);
           }
         } catch (err) {
           console.error(err);
+          cameraActive = false;
+          if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+          cameraPip.classList.remove("visible");
           showToast("⚠️ 无法开启摄像头手势：" + (err.message || "请检查浏览器摄像头权限"), 4800);
           syncCameraButtons(appPhase === "intro" ? "📷 开启手势点燃" : "📷 开启手势识别", false, false);
         }
@@ -1549,8 +1683,14 @@
         overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
         if (!res || !res.landmarks || res.landmarks.length === 0) {
           gestureStatusEl.textContent = "未检测到手部";
-          handStates.forEach(s => { s.isPinching = false; });
+          handStates.forEach(s => { s.active = false; s.isPinching = false; });
           return;
+        }
+
+        // Mark hands inactive before updating detected ones
+        for (let i = res.landmarks.length; i < handStates.length; i++) {
+          handStates[i].active = false;
+          handStates[i].isPinching = false;
         }
 
         let statusLabel = "检测到手部";
@@ -1560,7 +1700,7 @@
           const st = handStates[handIdx];
 
           // Draw mirrored neon hand skeleton on corner PiP
-          overlayCtx.strokeStyle = handIdx === 0 ? "rgba(0, 245, 255, 0.88)" : "rgba(255, 50, 145, 0.88)";
+          overlayCtx.strokeStyle = handIdx === 0 ? "rgba(0, 245, 255, 0.9)" : "rgba(255, 50, 145, 0.9)";
           overlayCtx.lineWidth = 2.4;
           for (const [a, b] of HAND_CONNECTIONS) {
             overlayCtx.beginPath();
@@ -1575,48 +1715,87 @@
             overlayCtx.fill();
           }
 
-          const indexTip = lm[8];
+          const wrist = lm[0];
           const thumbTip = lm[4];
-          const sx = (1 - indexTip.x) * W;
-          const sy = indexTip.y * H;
+          const indexTip = lm[8];
+          const middleMcp = lm[9];
 
-          // INTRO PHASE: First gesture lights the centered fuse!
+          // Palm size normalization (works whether sitting close or far from webcam!)
+          const palmSize = Math.max(0.05, Math.hypot(wrist.x - middleMcp.x, wrist.y - middleMcp.y));
+
+          // Angle-independent finger extension check (works pointing up, sideways, or forward!)
+          const isExtended = (tipIdx, pipIdx) => {
+            const dTip = Math.hypot(lm[tipIdx].x - wrist.x, lm[tipIdx].y - wrist.y);
+            const dPip = Math.hypot(lm[pipIdx].x - wrist.x, lm[pipIdx].y - wrist.y);
+            return dTip > dPip * 1.10;
+          };
+
+          const indexExt  = isExtended(8, 6);
+          const middleExt = isExtended(12, 10);
+          const ringExt   = isExtended(16, 14);
+          const pinkyExt  = isExtended(20, 18);
+          const thumbExt  = Math.hypot(thumbTip.x - lm[17].x, thumbTip.y - lm[17].y) > palmSize * 1.02;
+
+          const pinchDist = Math.hypot(thumbTip.x - indexTip.x, thumbTip.y - indexTip.y);
+          const isPinch = pinchDist < palmSize * 0.36;
+          const isOpenPalm = indexExt && middleExt && ringExt && pinkyExt && thumbExt && !isPinch;
+
+          // Smooth screen coordinates of index fingertip
+          const rawX = (1 - indexTip.x) * W;
+          const rawY = indexTip.y * H;
+          if (!st.active) {
+            st.x = rawX;
+            st.y = rawY;
+            st.prevX = rawX;
+            st.prevY = rawY;
+            st.prevTime = now;
+            st.speed = 0;
+            st.active = true;
+          } else {
+            const smooth = 0.42;
+            const nx = st.x + (rawX - st.x) * smooth;
+            const ny = st.y + (rawY - st.y) * smooth;
+            const dtMs = Math.max(16, now - st.prevTime);
+            const instSpeed = (Math.hypot(nx - st.x, ny - st.y) / dtMs) * 1000;
+            st.speed = st.speed * 0.65 + instSpeed * 0.35; // smoothed px/sec
+            st.prevX = st.x;
+            st.prevY = st.y;
+            st.x = nx;
+            st.y = ny;
+            st.prevTime = now;
+          }
+
+          // INTRO PHASE: Fingertip sparkler lights the centered fuse!
           if (appPhase === "intro") {
-            emitSparkler(sx, sy, 5, [255, 195, 65]);
-            statusLabel = "🔥 靠近引线点燃！";
+            st.mode = "ignite";
+            emitHandheldSparkler(st.x, st.y);
+            statusLabel = "🔥 移到正中引线点燃！";
             const g = getTubeGeometry(elapsed);
             const fTip = cubicBezier(g.p0, g.p1, g.p2, g.p3, 1.0);
-            if (Math.hypot(sx - fTip.x, sy - fTip.y) < 105) {
+            if (Math.hypot(st.x - fTip.x, st.y - fTip.y) < 115) {
               startFuseIgnition();
             }
             return;
           }
 
           if (appPhase !== "main") {
+            st.mode = "sparkler";
             statusLabel = "🚀 礼花升空中...";
             return;
           }
 
-          // MAIN PHASE: Full 3-gesture choreography (per hand)
-          const indexUp  = lm[8].y  < lm[6].y  - 0.02;
-          const middleUp = lm[12].y < lm[10].y - 0.02;
-          const ringUp   = lm[16].y < lm[14].y - 0.02;
-          const pinkyUp  = lm[20].y < lm[18].y - 0.02;
-          const thumbOut = Math.hypot(lm[4].x - lm[9].x, lm[4].y - lm[9].y) > 0.13;
-
-          const pinchDist = Math.hypot(thumbTip.x - indexTip.x, thumbTip.y - indexTip.y);
-          const isPinch = pinchDist < 0.058;
-          const isOpenPalm = indexUp && middleUp && ringUp && pinkyUp && thumbOut && !isPinch;
-
+          // MAIN PHASE: 3-gesture choreography with Still=Sparkler / Move=Firework
           if (isOpenPalm) {
-            statusLabel = "🖐️ 五指齐放！";
+            st.mode = "finale";
             st.isPinching = false;
-            emitSparkler(sx, sy, 6, [255, 220, 90]);
+            statusLabel = "🖐️ 五指齐放！";
+            emitSparkler(st.x, st.y, 5, [255, 225, 110]);
             if (now - st.lastFinale > 3800) {
               st.lastFinale = now;
               triggerNewYearFinale();
             }
           } else if (isPinch) {
+            st.mode = "pinch";
             statusLabel = "🤏 捏合蓄力中...";
             if (!st.isPinching) {
               st.isPinching = true;
@@ -1624,33 +1803,51 @@
             }
             const px = (1 - (thumbTip.x + indexTip.x) * 0.5) * W;
             const py = ((thumbTip.y + indexTip.y) * 0.5) * H;
+            st.x = px;
+            st.y = py;
             emitSparkler(px, py, 6, [255, 70, 165]);
           } else {
+            // Released from pinch -> Mega Firework!
             if (st.isPinching) {
               const held = now - st.pinchStart;
               st.isPinching = false;
-              if (held > 120) {
+              if (held > 110) {
+                st.mode = "wave";
                 statusLabel = "💥 蓄力大礼花！";
-                detonateFirework(sx, sy, {
+                detonateFirework(st.x, st.y, {
                   scale: Math.min(1.65, 1.25 + held / 1500),
                   shape: Math.random() > 0.4 ? "double" : "willow"
                 });
                 st.lastBurst = now;
+                st.lastBurstPos = { x: st.x, y: st.y };
                 return;
               }
             }
 
-            if (indexUp) {
-              statusLabel = "☝️ 食指烟花";
-              emitSparkler(sx, sy, 4);
-              const moved = st.lastPos ? Math.hypot(sx - st.lastPos.x, sy - st.lastPos.y) : 999;
-              if (now - st.lastBurst > 380 && (moved > 45 || now - st.lastBurst > 1100)) {
-                st.lastBurst = now;
-                st.lastPos = { x: sx, y: sy };
-                detonateFirework(sx, sy);
+            if (indexExt) {
+              const distFromLastBurst = st.lastBurstPos
+                ? Math.hypot(st.x - st.lastBurstPos.x, st.y - st.lastBurstPos.y)
+                : 999;
+
+              // MOVING index finger -> bloom silky neon fireworks along the path!
+              if (st.speed >= 210) {
+                st.mode = "wave";
+                statusLabel = "🎆 挥动放烟花！";
+                emitSparkler(st.x, st.y, 4);
+                if (now - st.lastBurst > 320 && distFromLastBurst > 52) {
+                  st.lastBurst = now;
+                  st.lastBurstPos = { x: st.x, y: st.y };
+                  detonateFirework(st.x, st.y, { scale: 0.85 + Math.random() * 0.45 });
+                }
+              } else {
+                // STILL index finger -> radiant sizzling handheld sparkler (仙女棒)!
+                st.mode = "sparkler";
+                statusLabel = "✨ 仙女棒（挥动放烟花）";
+                emitHandheldSparkler(st.x, st.y);
               }
             } else {
-              statusLabel = "✋ 伸出食指放烟花";
+              st.mode = "idle";
+              statusLabel = "✋ 伸出食指点亮仙女棒";
             }
           }
         });
@@ -1932,6 +2129,9 @@
         }
         ctx.globalCompositeOperation = "source-over";
         ctx.restore();
+
+        // 7. Render glowing fingertip sparkler / gesture cursors on main canvas
+        drawHandCursors(elapsed);
 
         // 8. Update sky-floating idioms
         updateSkyIdioms(dt, elapsed);
