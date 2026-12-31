@@ -1,0 +1,27 @@
+{
+  "entities": {
+    "Blessing": {
+      "title": "New Year Blessing",
+      "description": "A short public New Year blessing or 4-character idiom floating in the shared 2027 fireworks sky.",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "Short New Year blessing text (2 to 12 characters, no HTML tags).",
+          "maxLength": 12
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Server timestamp when the blessing was submitted."
+        }
+      },
+      "required": ["text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/blessings/{blessingId}": {
+      "schema": "Blessing",
+      "description": "Public shared New Year blessings displayed floating across the 2027 fireworks sky."
+    }
+  }
+}

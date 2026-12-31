@@ -1,0 +1,50 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// Collection /blessings/{blessingId} -> fields:
+//   - text: string (required, length 2..12, trimmed non-empty, no angle brackets)
+//   - createdAt: timestamp (required, immutable, must equal request.time)
+//
+// Access Matrix:
+// Collection /blessings/{blessingId}:
+//   - get, list: public (explicitly requested public shared 2027 New Year blessings sky)
+//   - create: public with strict schema, length (2..12 chars), server timestamp (request.time), and field allowlist
+//   - update: denied (immutable blessings)
+//   - delete: admin only (bootstrapped verified owner email for moderation)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.email == 'dannaliu2983@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidBlessing(data) {
+      return data.keys().hasAll(['text', 'createdAt'])
+        && data.keys().hasOnly(['text', 'createdAt'])
+        && data.text is string
+        && data.text.size() >= 2
+        && data.text.size() <= 12
+        && data.text.trim().size() >= 2
+        && data.text.matches('^[^<>\\r\\n]+$')
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    match /blessings/{blessingId} {
+      allow get, list: if true;
+      allow create: if isValidBlessing(request.resource.data);
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

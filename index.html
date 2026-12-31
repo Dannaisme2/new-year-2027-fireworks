@@ -554,7 +554,7 @@
     <div class="toolbar">
       <button class="btn btn-primary" id="btn-camera">📷 开启手势识别</button>
       <button class="btn btn-gold" id="btn-finale">🎆 2027 齐放彩蛋</button>
-      <button class="btn" id="btn-blessing">✍️ 自定义成语</button>
+      <button class="btn" id="btn-blessing">✍️ 留下我的祝福</button>
       <button class="btn" id="btn-sound">🔊 音效: 开</button>
     </div>
   </header>
@@ -579,28 +579,36 @@
 
   <div class="toast" id="toast"></div>
 
-  <!-- Custom Idioms & Text Modal -->
+  <!-- Shared New Year Blessings & Custom Text Modal -->
   <div class="modal-backdrop" id="blessing-modal">
     <div class="modal-card">
       <div class="modal-header">
-        <div class="modal-title">✍️ 自定义空中四字成语与彩蛋文字</div>
+        <div class="modal-title">✨ 留下你的 2027 新年祝福</div>
         <button class="close-btn" id="btn-close-modal" aria-label="关闭">&times;</button>
       </div>
 
-      <div class="field-group">
-        <label class="field-label" for="input-firework-text">烟花粒子文字彩蛋（建议 2~6 字，例如：2027、新年快乐）</label>
-        <input class="field-input" id="input-firework-text" type="text" maxlength="10" placeholder="2027" />
+      <div id="shared-count-badge" style="font-size:12px;color:#ffe89e;background:rgba(255,214,10,0.1);border:1px solid rgba(255,214,10,0.28);border-radius:10px;padding:7px 12px;margin-bottom:14px;">
+        🌌 共享祝福星空：大家留下的祝福都会留在夜空轮转给所有人看
       </div>
 
       <div class="field-group">
-        <label class="field-label" for="input-blessings">空中轮动四字成语（每行一个，或用空格/逗号分隔）</label>
-        <textarea class="field-textarea" id="input-blessings" placeholder="万事胜意&#10;岁岁平安&#10;星河长明"></textarea>
+        <label class="field-label" for="input-shared-blessing">写一句新年祝福或四字成语（2~12 字，提交后全网共享轮转）</label>
+        <input class="field-input" id="input-shared-blessing" type="text" maxlength="12" placeholder="例如：万事胜意、平安喜乐、2027暴富" />
       </div>
 
-      <div class="modal-actions">
-        <button class="btn" id="btn-copy-link">🔗 复制分享链接</button>
-        <button class="btn btn-gold" id="btn-test-text">✨ 立刻绽放文字</button>
-        <button class="btn btn-primary" id="btn-save-blessing">保存生效</button>
+      <div class="modal-actions" style="margin-top:8px;margin-bottom:16px;">
+        <button class="btn btn-primary" id="btn-submit-shared" style="width:100%;justify-content:center;">🚀 放飞到全网共享夜空</button>
+      </div>
+
+      <div style="border-top:1px solid rgba(160,210,255,0.15);padding-top:14px;">
+        <div class="field-group" style="margin-bottom:10px;">
+          <label class="field-label" for="input-firework-text">自定义烟花粒子文字彩蛋（2~6 字，点击五指齐放或立刻绽放）</label>
+          <input class="field-input" id="input-firework-text" type="text" maxlength="10" placeholder="2027" />
+        </div>
+        <div class="modal-actions" style="margin-top:10px;">
+          <button class="btn" id="btn-copy-link">🔗 复制分享链接</button>
+          <button class="btn btn-gold" id="btn-test-text">✨ 立刻绽放文字</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1876,49 +1884,186 @@
 
       const modal = document.getElementById("blessing-modal");
       const inputText = document.getElementById("input-firework-text");
-      const inputBlessings = document.getElementById("input-blessings");
+      const inputShared = document.getElementById("input-shared-blessing");
+      const btnSubmitShared = document.getElementById("btn-submit-shared");
+      const sharedCountBadge = document.getElementById("shared-count-badge");
+
+      // =========================================================================
+      // 9b. Real-Time Shared Blessings via Firebase Firestore (fireworks-2027-db)
+      // =========================================================================
+      const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyD4QTvDbZ7HArQwhVeI48XNtcxJuiSLCBw",
+        appId: "1:795919462811:web:c151403839a7dbef1db13e",
+        authDomain: "strong-outlet-c61wv.firebaseapp.com",
+        messagingSenderId: "795919462811",
+        projectId: "strong-outlet-c61wv",
+        storageBucket: "strong-outlet-c61wv.firebasestorage.app",
+        firestoreDatabaseId: "fireworks-2027-db"
+      };
+
+      let firestoreApi = null;
+      let sharedBlessingsCount = 0;
+
+      function logFirestoreError(error, operationType, path) {
+        const info = {
+          error: error instanceof Error ? error.message : String(error),
+          operationType,
+          path,
+          authInfo: { userId: null, isAnonymous: true }
+        };
+        console.error("Firestore Error:", JSON.stringify(info));
+      }
+
+      function mergeSharedBlessings(cloudTexts) {
+        const seen = new Set();
+        const merged = [];
+        for (const t of cloudTexts) {
+          const clean = String(t || "").trim();
+          if (clean.length >= 2 && clean.length <= 12 && !seen.has(clean)) {
+            seen.add(clean);
+            merged.push(clean);
+          }
+        }
+        for (const d of DEFAULT_IDIOMS) {
+          if (!seen.has(d)) {
+            seen.add(d);
+            merged.push(d);
+          }
+        }
+        idiomsList = merged;
+        sharedBlessingsCount = cloudTexts.length;
+        if (sharedCountBadge) {
+          sharedCountBadge.textContent = sharedBlessingsCount > 0
+            ? `🌌 共享祝福星空：已汇聚 ${sharedBlessingsCount} 条大家的新年祝福，实时轮转中`
+            : "🌌 共享祝福星空：成为第一个留下 2027 祝福的人吧 ✨";
+        }
+        // Smoothly update floating pills without abruptly resetting positions
+        if (floatingIdioms.length === 0) {
+          rebuildSkyIdioms();
+        } else {
+          for (let i = 0; i < Math.min(floatingIdioms.length, cloudTexts.length); i++) {
+            floatingIdioms[i].el.textContent = idiomsList[i];
+            floatingIdioms[i].textIdx = i;
+          }
+        }
+      }
+
+      async function initSharedBlessingsSync() {
+        try {
+          const [appMod, fsMod] = await Promise.all([
+            import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
+            import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
+          ]);
+          const app = appMod.initializeApp(FIREBASE_CONFIG);
+          const db = fsMod.getFirestore(app, FIREBASE_CONFIG.firestoreDatabaseId);
+          firestoreApi = { db, ...fsMod };
+
+          const q = fsMod.query(
+            fsMod.collection(db, "blessings"),
+            fsMod.orderBy("createdAt", "desc"),
+            fsMod.limit(60)
+          );
+          fsMod.onSnapshot(
+            q,
+            (snap) => {
+              const texts = [];
+              snap.forEach((doc) => {
+                const d = doc.data();
+                if (d && typeof d.text === "string") texts.push(d.text);
+              });
+              mergeSharedBlessings(texts);
+            },
+            (err) => logFirestoreError(err, "list", "blessings")
+          );
+        } catch (err) {
+          console.warn("Firestore sync unavailable in this environment, using local idioms:", err);
+        }
+      }
+      initSharedBlessingsSync();
 
       document.getElementById("btn-blessing").addEventListener("click", () => {
         inputText.value = customFireworkText;
-        inputBlessings.value = idiomsList.join("\n");
+        inputShared.value = "";
         modal.classList.add("open");
+        setTimeout(() => inputShared.focus(), 60);
       });
       document.getElementById("btn-close-modal").addEventListener("click", () => modal.classList.remove("open"));
       modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
 
-      function applyModal() {
-        const t = inputText.value.trim();
-        if (t) customFireworkText = t;
-        const lines = inputBlessings.value.split(/[\n,，\s]+/).map(s => s.trim()).filter(Boolean);
-        if (lines.length > 0) {
-          idiomsList = lines;
-          rebuildSkyIdioms();
+      async function submitSharedBlessing() {
+        const raw = inputShared.value.trim().replace(/[\r\n<>]/g, "");
+        if (raw.length < 2 || raw.length > 12) {
+          showToast("⚠️ 请输入 2~12 个字的新年祝福哦（例如：万事胜意）", 2800);
+          return;
+        }
+
+        // Per-device 15s cooldown to keep the shared sky clean
+        const lastPost = Number(localStorage.getItem("ny2027_last_post") || "0");
+        const waitSec = Math.ceil((15000 - (Date.now() - lastPost)) / 1000);
+        if (waitSec > 0) {
+          showToast(`⏳ 刚刚放飞过啦，请 ${waitSec} 秒后再留下一条`, 2400);
+          return;
+        }
+
+        btnSubmitShared.disabled = true;
+        btnSubmitShared.textContent = "⏳ 正在放飞到共享夜空...";
+        sound.ensureContext();
+
+        try {
+          if (firestoreApi) {
+            await firestoreApi.addDoc(
+              firestoreApi.collection(firestoreApi.db, "blessings"),
+              {
+                text: raw,
+                createdAt: firestoreApi.serverTimestamp()
+              }
+            );
+            localStorage.setItem("ny2027_last_post", String(Date.now()));
+          } else {
+            // Local fallback if offline
+            idiomsList.unshift(raw);
+            rebuildSkyIdioms();
+          }
+
+          modal.classList.remove("open");
+          inputShared.value = "";
+          detonateTextFirework(raw, W * 0.5, H * 0.34);
+          showToast(`✨ 你的祝福「${raw}」已放飞并留在全网共享夜空！`, 3400);
+        } catch (err) {
+          logFirestoreError(err, "create", "blessings");
+          showToast("⚠️ 提交失败，请检查网络后再试一次", 3200);
+        } finally {
+          btnSubmitShared.disabled = false;
+          btnSubmitShared.textContent = "🚀 放飞到全网共享夜空";
         }
       }
 
-      document.getElementById("btn-save-blessing").addEventListener("click", () => {
-        applyModal();
-        modal.classList.remove("open");
-        showToast("✨ 空中四字成语已更新！");
+      btnSubmitShared.addEventListener("click", submitSharedBlessing);
+      inputShared.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          submitSharedBlessing();
+        }
       });
 
       document.getElementById("btn-test-text").addEventListener("click", () => {
-        applyModal();
+        const t = inputText.value.trim();
+        if (t) customFireworkText = t;
         modal.classList.remove("open");
         sound.ensureContext();
         detonateTextFirework(customFireworkText, W * 0.5, H * 0.34);
       });
 
       document.getElementById("btn-copy-link").addEventListener("click", async () => {
-        applyModal();
+        const t = inputText.value.trim();
+        if (t) customFireworkText = t;
         try {
           const u = new URL(window.location.href);
           u.searchParams.set("text", customFireworkText);
-          u.searchParams.set("msg", idiomsList.slice(0, 10).join("|"));
           await navigator.clipboard.writeText(u.toString());
           showToast("🔗 已复制专属祝福链接！");
         } catch {
-          showToast("✨ 祝福参数已保存！");
+          showToast("✨ 专属文字已保存！");
         }
       });
 
